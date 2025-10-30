@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ruleta de Regalos</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #333;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding-bottom: 20px; /* Espacio para botones inferiores */
+            overflow-x: hidden;
+        }
+        .roulette-container {
+            position: relative;
+            width: 450px;
+            height: 450px;
+            margin-bottom: 20px;
+        }
+        canvas#rouletteCanvas { 
+            display: block;
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        .pointer {
+            position: absolute;
+            top: -10px; 
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 25px solid transparent; 
+            border-right: 25px solid transparent; 
+            border-top: 35px solid #FFD700;  
+            z-index: 10;
+        }
+        .action-button { /* Clase común para botones de acción */
+            background-color: #E74C3C; 
+            color: white;
+            font-weight: bold;
+            padding: 15px 30px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            font-size: 1.25rem;
+            border: none;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            margin-top: 10px;
+        }
+        .action-button:hover {
+            background-color: #C0392B; 
+        }
+        .action-button:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+        .modal-overlay { /* Clase común para overlay de modales */
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8); /* Más oscuro */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content { /* Clase común para contenido de modales */
+            background-color: #444;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(0,0,0,0.7); /* Sombra más pronunciada */
+            color: #fff;
+            max-width: 90%;
+            width: 400px; 
+        }
+        .modal-content h2 {
+            font-size: 2rem; 
+            margin-bottom: 20px; /* Más espacio */
+            color: #FFD700;
+        }
+        .modal-content p#resultText { /* ID específico para el texto del premio */
+            font-size: 1.5rem; 
+            margin-bottom: 15px; /* Menos espacio si hay imagen de premio */
+        }
+        .modal-content img#winnerImage { /* Estilo para la imagen del premio en el modal */
+            max-width: 150px;
+            max-height: 150px;
+            object-fit: contain;
+            margin: 0 auto 15px auto;
+            border-radius: 8px;
+            background-color: rgba(255,255,255,0.1);
+            padding: 5px;
+        }
+        .modal-content button, .modal-content a.button-like { /* Estilos para botones en modal */
+            background-color: #3498DB; 
+            color: white;
+            padding: 12px 25px; 
+            border-radius: 8px;
+            cursor: pointer;
+            border: none;
+            font-size: 1rem;
+            text-decoration: none; 
+            display: inline-block; 
+            transition: background-color 0.3s ease;
+            margin: 5px; /* Espacio entre botones */
+        }
+        .modal-content button:hover, .modal-content a.button-like:hover {
+            background-color: #2980B9;
+        }
+        .title-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .main-title {
+            font-size: 3rem; 
+            font-weight: 900; 
+            color: #FFD700; 
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        .subtitle {
+            font-size: 1.2rem; 
+            font-weight: bold;
+            color: #E74C3C; 
+            background-color: #FFD700; 
+            padding: 3px 10px;
+            border-radius: 5px;
+            display: inline-block;
+            margin-top: -12px; 
+            position: relative; 
+            z-index: 1;
+        }
+        .instructions {
+            margin-top: 30px;
+            font-size: 1rem; 
+            text-align: center;
+            max-width: 400px; 
+        }
+        .roulette-center-dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 40px; 
+            height: 40px;
+            background-color: #FFD700; 
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            border: 6px solid #fff; 
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+            z-index: 5; 
+        }
+        #confettiCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none; 
+            z-index: 999; 
+            display: none; 
+        }
+        #prizeListContainer {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); /* Ajuste para mejor visualización */
+            gap: 1rem;
+            overflow-y: auto;
+            max-height: 60vh; 
+            padding: 15px; /* Más padding */
+            background-color: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .prize-item {
+            background-color: rgba(255,255,255,0.08); /* Un poco más claro */
+            padding: 15px; /* Más padding */
+            border: 1px solid #555;
+            border-radius: 8px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .prize-item img {
+            max-width: 60px; /* Imágenes un poco más grandes en la lista */
+            max-height: 60px;
+            object-fit: contain;
+            margin-bottom: 8px;
+        }
+        .prize-item p {
+            font-size: 0.9rem; /* Texto de premio un poco más grande */
+            font-weight: 600;
+            margin-bottom: 0;
+            color: #eee;
+        }
+
+        @media (max-width: 640px) { /* Ajuste de breakpoint para modal de premios */
+             .modal-content#prizesModalContent { /* ID específico para el modal de premios */
+                width: 90%;
+                max-width: 90%;
+            }
+             #prizeListContainer {
+                grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            }
+        }
+
+        @media (max-width: 500px) { 
+            .roulette-container {
+                width: 320px; 
+                height: 320px;
+            }
+            .main-title {
+                font-size: 2.2rem;
+            }
+            .action-button {
+                padding: 12px 25px;
+                font-size: 1.1rem;
+            }
+             .pointer {
+                border-left-width: 20px;
+                border-right-width: 20px;
+                border-top-width: 30px;
+            }
+            .roulette-center-dot {
+                width: 30px;
+                height: 30px;
+                border-width: 5px;
+            }
+            .modal-content { 
+                width: 90%;
+            }
+            .prize-item img { /* Ajustar tamaño de imagen en lista de premios para móviles */
+                max-width: 50px;
+                max-height: 50px;
+            }
+             .prize-item p {
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="title-container">
+        <h1 class="main-title">Ruleta de Regalos</h1>
+        <span class="subtitle">¡SUERTE!</span>
+    </div>
+
+    <div class="roulette-container">
+        <div class="pointer"></div>
+        <canvas id="rouletteCanvas" width="450" height="450"></canvas>
+        <div class="roulette-center-dot"></div>
+    </div>
+
+    <button id="spinButton" class="action-button">¡GIRAR!</button>
+    <button id="viewPrizesButton" class="action-button" style="background-color: #3498DB; margin-top: 20px;">Ver Premios</button>
+
+    <canvas id="confettiCanvas"></canvas>
+
+    <div id="resultModal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>¡Felicidades!</h2>
+            <img id="winnerImage" src="" alt="Premio Ganado"> <p id="resultText"></p>
+            <p>Realiza una captura y envia para reclamar tu premio😊</p>
+            <a id="whatsappClaimButton" href="#" target="_blank" class="button-like" style="display:none; background-color: #25D366; margin-top: 10px; margin-bottom:15px;">
+                ¡Reclamar premio!
+            </a>
+            <button id="closeModalButton">Cerrar</button>
+        </div>
+    </div>
+
+    <div id="prizesModal" class="modal-overlay">
+        <div class="modal-content" id="prizesModalContent"> <h2>Premios Disponibles</h2>
+            <div id="prizeListContainer">
+                </div>
+            <button id="closePrizesModalButton">Cerrar</button>
+        </div>
+    </div>
+
+
+    <script>
+        const rouletteCanvas = document.getElementById('rouletteCanvas');
+        const rouletteCtx = rouletteCanvas.getContext('2d');
+        const spinButton = document.getElementById('spinButton');
+        
+        const resultModal = document.getElementById('resultModal');
+        const resultText = document.getElementById('resultText');
+        const winnerImage = document.getElementById('winnerImage'); 
+        const closeModalButton = document.getElementById('closeModalButton');
+        const whatsappClaimButton = document.getElementById('whatsappClaimButton');
+
+        const viewPrizesButton = document.getElementById('viewPrizesButton');
+        const prizesModal = document.getElementById('prizesModal');
+        const prizeListContainer = document.getElementById('prizeListContainer');
+        const closePrizesModalButton = document.getElementById('closePrizesModalButton');
+
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+        let confettiAnimationId;
+        const particles = [];
+
+        const segments = [
+            { name: "Auto", imageSrc: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTdZgfMCk7UJEZd6Y1segbt5Yw5NT6ezmVZ8g&s", color: "#F39C12" },
+            { name: "Moto", imageSrc: "https://e7.pngegg.com/pngimages/308/155/png-clipart-ducati-1098-motorcycle-sport-bike-ducati-superbike-motorcycle-exhaust-system-bicycle.png", color: "#F1C40F" },
+            { name: "Celular", imageSrc: "https://www.maczanita.com.pe/cdn/shop/files/Captura_de_Pantalla_2024-11-19_a_la_s_23.32.19.png?v=1732077159", color: "#2ECC71" },
+            { name: "Viaje", imageSrc: "https://cdn-icons-png.freepik.com/256/826/826070.png?semt=ais_hybrid", color: "#3498DB" },
+            { name: "TV", imageSrc: "https://news.samsung.com/latin/wp-content/themes/sw_newsroom/download.php?id=plyphrYH7dJiTsKWbIRhiQ%3D%3D", color: "#9B59B6" },
+            { name: "Reverencia", imageSrc: "https://i.pinimg.com/564x/c2/fa/b6/c2fab69fcf9bd0f45a115c92e5b73cb5.jpg", color: "#E74C3C" }, 
+            { name: "Tablet", imageSrc: "https://www.reuse.pe/cdn/shop/files/Postdeinstagramfrasesmotivacionmujerrosamoradoverde_1000x1000px_1500x1000px_1000x1500px_93_700x700.png?v=1716287311", color: "#F39C12" },
+            { name: "Bicicleta", imageSrc: "https://biciclub.com/wp-content/uploads/2024/08/wilier-Garda.jpg", color: "#F1C40F" },
+            { name: "Consola", imageSrc: "https://dpjye2wk9gi5z.cloudfront.net/wcsstore/ExtendedSitesCatalogAssetStore/images/catalog/zoom/5001380-0005V1.jpg", color: "#2ECC71" },
+            { name: "Terreno", imageSrc: "https://ichef.bbci.co.uk/ace/ws/640/cpsprodpb/DDB0/production/_109325765_levin3.png.webp", color: "#3498DB" },
+            { name: "Mar", imageSrc: "https://img.freepik.com/fotos-premium/mar-lloret-mar-costa-brava-cataluna_1225755-15.jpg", color: "#9B59B6" },
+            { name: "Dinero", imageSrc: "https://imgmedia.larepublica.pe/640x371/larepublica/migration/images/T7I7ACOFMVCCJBLIMSU756DNMI.webp", color: "#E74C3C" }
+        ];
+        const targetSegmentIndex = 5; 
+
+        const numSegments = segments.length;
+        const anglePerSegment = (2 * Math.PI) / numSegments;
+        let currentAngle = 0; 
+        let isSpinning = false;
+
+        let startTime, startTimePhase2;
+        let animationPhase = 1;
+        let rotationTargetPhase1_final_currentAngle; 
+        let totalRotationPhase1; 
+        let rotationAmountPhase2; 
+        let duration1, duration2; 
+
+        const imageCache = {};
+        function getImage(src) {
+            if (!imageCache[src]) {
+                imageCache[src] = new Image();
+                imageCache[src].src = src;
+                imageCache[src].onload = () => {
+                    if (!isSpinning && !resultModal.classList.contains('active') && !prizesModal.classList.contains('active')) {
+                        drawRoulette();
+                    }
+                };
+                 imageCache[src].onerror = () => { 
+                    console.error("Error al cargar imagen:", src);
+                };
+            }
+            return imageCache[src];
+        }
+        segments.forEach(segment => getImage(segment.imageSrc));
+
+        function drawRoulette() {
+            const centerX = rouletteCanvas.width / 2;
+            const centerY = rouletteCanvas.height / 2;
+            const radius = rouletteCanvas.width / 2 - 10; 
+
+            rouletteCtx.clearRect(0, 0, rouletteCanvas.width, rouletteCanvas.height);
+            
+            segments.forEach((segment, i) => {
+                const startAngle = i * anglePerSegment + currentAngle;
+                const endAngle = (i + 1) * anglePerSegment + currentAngle;
+
+                rouletteCtx.beginPath();
+                rouletteCtx.moveTo(centerX, centerY);
+                rouletteCtx.arc(centerX, centerY, radius, startAngle, endAngle);
+                rouletteCtx.closePath();
+                rouletteCtx.fillStyle = segment.color;
+                rouletteCtx.fill();
+                rouletteCtx.strokeStyle = "#fff";
+                rouletteCtx.lineWidth = 3; 
+                rouletteCtx.stroke();
+
+                rouletteCtx.save();
+                const contentAngle = startAngle + anglePerSegment / 2;
+                const contentRadius = radius * 0.68; 
+                rouletteCtx.translate(centerX + Math.cos(contentAngle) * contentRadius, 
+                                      centerY + Math.sin(contentAngle) * contentRadius);
+                rouletteCtx.rotate(contentAngle + Math.PI / 2); 
+                
+                const img = getImage(segment.imageSrc);
+                const imgWidth = 35; 
+                const imgHeight = 35;
+                try {
+                    if (img.complete && img.naturalWidth !== 0) {
+                        rouletteCtx.drawImage(img, -imgWidth / 2, -imgHeight / 2 - 10, imgWidth, imgHeight); 
+                    } else if (!img.complete) {
+                        
+                    } else {
+                        rouletteCtx.fillStyle = "grey";
+                        rouletteCtx.fillRect(-imgWidth / 2, -imgHeight / 2 - 10, imgWidth, imgHeight);
+                        rouletteCtx.fillStyle = "white";
+                        rouletteCtx.fillText("?", 0, -imgHeight/2 + 5);
+                    }
+                } catch (e) {
+                    console.error("Error dibujando imagen en ruleta:", segment.imageSrc, e);
+                }
+
+
+                rouletteCtx.fillStyle = "#fff"; 
+                rouletteCtx.font = "bold 11px Inter, Arial"; 
+                rouletteCtx.textAlign = "center";
+                rouletteCtx.fillText(segment.name, 0, imgHeight / 2 + 5); 
+
+                rouletteCtx.restore(); 
+            });
+        }
+        
+        function calculateFinalCurrentAngleForSegment(segmentIndex) {
+            const segmentCenterOnWheel = (segmentIndex * anglePerSegment) + (anglePerSegment / 2);
+            const pointerCanvasAngle = 3 * Math.PI / 2; 
+            let finalCurrentAngle = pointerCanvasAngle - segmentCenterOnWheel;
+            return (finalCurrentAngle % (2 * Math.PI) + (2 * Math.PI)) % (2 * Math.PI); 
+        }
+
+        function spin() {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinButton.disabled = true;
+            whatsappClaimButton.style.display = 'none';
+
+            const finalTarget_currentAngle = calculateFinalCurrentAngleForSegment(targetSegmentIndex);
+
+            let almostStopSegmentIndex;
+            do {
+                almostStopSegmentIndex = Math.floor(Math.random() * numSegments);
+            } while (almostStopSegmentIndex === targetSegmentIndex);
+            
+            rotationTargetPhase1_final_currentAngle = calculateFinalCurrentAngleForSegment(almostStopSegmentIndex);
+
+            const numInitialFullSpins = (6 + Math.floor(Math.random() * 4)) * 2 * Math.PI; 
+            totalRotationPhase1 = numInitialFullSpins + rotationTargetPhase1_final_currentAngle;
+            
+            if (totalRotationPhase1 < currentAngle) { 
+                totalRotationPhase1 += (Math.ceil((currentAngle - totalRotationPhase1) / (2*Math.PI))) * 2 * Math.PI;
+            }
+
+            let deltaAngle = finalTarget_currentAngle - rotationTargetPhase1_final_currentAngle;
+            deltaAngle = (deltaAngle % (2 * Math.PI) + (2 * Math.PI)) % (2 * Math.PI); 
+            if (deltaAngle > Math.PI) { 
+                deltaAngle -= (2 * Math.PI);
+            }
+            rotationAmountPhase2 = deltaAngle;
+
+            duration1 = 20000; 
+            duration2 = 120 + Math.abs(rotationAmountPhase2 / anglePerSegment) * 15; 
+
+            startTime = null; 
+            animationPhase = 1;
+            requestAnimationFrame(animateSpin);
+        }
+
+        function animateSpin(timestamp) {
+            if (!startTime) { 
+                startTime = timestamp;
+            }
+
+            let newCurrentAngle; 
+
+            if (animationPhase === 1) {
+                const elapsed = timestamp - startTime;
+                let t = Math.min(elapsed / duration1, 1);
+                newCurrentAngle = (1 - Math.pow(1 - t, 5)) * totalRotationPhase1; 
+
+                if (t >= 0.80) { 
+                    animationPhase = 2;
+                    startTimePhase2 = timestamp; 
+                }
+            }
+            
+            if (animationPhase === 2) {
+                const baseAngleForPhase2 = totalRotationPhase1;
+                const elapsedPhase2 = timestamp - startTimePhase2;
+                const t_phase2 = Math.min(elapsedPhase2 / duration2, 1);
+                
+                newCurrentAngle = baseAngleForPhase2 + (t_phase2 * rotationAmountPhase2); 
+
+                if (t_phase2 >= 1) { 
+                    currentAngle = (baseAngleForPhase2 + rotationAmountPhase2) % (2 * Math.PI);
+                    drawRoulette(); 
+                    displayWinner(); 
+                    isSpinning = false;
+                    spinButton.disabled = false;
+                    return; 
+                }
+            }
+            
+            currentAngle = newCurrentAngle % (2 * Math.PI);
+            drawRoulette();
+            if (isSpinning) { 
+                 requestAnimationFrame(animateSpin);
+            }
+        }
+
+        function displayWinner() {
+            const winnerSegment = segments[targetSegmentIndex]; 
+            resultText.textContent = `¡Te tocó: ${winnerSegment.name}!`; 
+            winnerImage.src = winnerSegment.imageSrc;
+            winnerImage.alt = winnerSegment.name;
+            if (winnerSegment.name === "Reverencia") {
+                const phoneNumber = "+51904384500"; 
+                const message = encodeURIComponent(`¡Gracias por el premio ${winnerSegment.name}! Quiero reclamarlo. Nunca antes habia ganado algo así. ¡Estoy tan emocionado que quiero llorar🥲!`);
+                whatsappClaimButton.href = `https://wa.me/${phoneNumber}?text=${message}`;
+                whatsappClaimButton.style.display = 'inline-block';
+            } else {
+                whatsappClaimButton.style.display = 'none';
+            }
+
+            resultModal.classList.add('active');
+            startConfetti(); 
+        }
+        function Particle(x, y, color) {
+            this.x = x;
+            this.y = y;
+            this.color = color;
+            this.size = Math.random() * 5 + 3; 
+            this.speedX = Math.random() * 3 - 1.5; 
+            this.speedY = Math.random() * 2 + 1;   
+            this.rotation = Math.random() * Math.PI * 2;
+            this.rotationSpeed = Math.random() * 0.1 - 0.05;
+        }
+
+        Particle.prototype.update = function() {
+            this.x += this.speedX;
+            this.y += this.speedY;
+            this.rotation += this.rotationSpeed;
+            if (this.y > confettiCanvas.height) { 
+                this.y = -this.size; 
+                this.x = Math.random() * confettiCanvas.width;
+            }
+        };
+
+        Particle.prototype.draw = function() {
+            confettiCtx.save();
+            confettiCtx.translate(this.x, this.y);
+            confettiCtx.rotate(this.rotation);
+            confettiCtx.fillStyle = this.color;
+            confettiCtx.fillRect(-this.size / 2, -this.size / 4, this.size, this.size / 2);
+            confettiCtx.restore();
+        };
+
+        function createParticles() {
+            particles.length = 0; 
+            const confettiColors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4CAF50', '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107', '#FF9800'];
+            for (let i = 0; i < 150; i++) { 
+                particles.push(new Particle(
+                    Math.random() * confettiCanvas.width, 
+                    Math.random() * -confettiCanvas.height * 0.5, 
+                    confettiColors[Math.floor(Math.random() * confettiColors.length)]
+                ));
+            }
+        }
+
+        function animateConfetti() {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            particles.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+            confettiAnimationId = requestAnimationFrame(animateConfetti);
+        }
+
+        function startConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+            confettiCanvas.style.display = 'block';
+            createParticles();
+            animateConfetti();
+        }
+
+        function stopConfetti() {
+            cancelAnimationFrame(confettiAnimationId);
+            confettiCanvas.style.display = 'none';
+            particles.length = 0; 
+        }
+        viewPrizesButton.addEventListener('click', () => {
+            prizeListContainer.innerHTML = '';
+            segments.forEach(segment => {
+                const prizeDiv = document.createElement('div');
+                prizeDiv.classList.add('prize-item');
+                
+                const prizeImg = document.createElement('img');
+                prizeImg.src = segment.imageSrc;
+                prizeImg.alt = segment.name;
+                prizeImg.onerror = function() { this.src = 'https://placehold.co/50x50/ccc/000?text=Error'; };
+
+
+                const prizeName = document.createElement('p');
+                prizeName.textContent = segment.name;
+
+                prizeDiv.appendChild(prizeImg);
+                prizeDiv.appendChild(prizeName);
+                prizeListContainer.appendChild(prizeDiv);
+            });
+            prizesModal.classList.add('active');
+        });
+
+        closePrizesModalButton.addEventListener('click', () => {
+            prizesModal.classList.remove('active');
+        });
+
+
+        spinButton.addEventListener('click', spin);
+        closeModalButton.addEventListener('click', () => {
+            resultModal.classList.remove('active');
+            stopConfetti(); 
+        });
+
+        drawRoulette();
+
+        function resizeRouletteCanvas() {
+            const container = document.querySelector('.roulette-container');
+            const size = container.offsetWidth; 
+            if (rouletteCanvas.width !== size || rouletteCanvas.height !== size) {
+                rouletteCanvas.width = size;
+                rouletteCanvas.height = size;
+                drawRoulette(); 
+            }
+        }
+        
+        window.addEventListener('DOMContentLoaded', () => {
+            const container = document.querySelector('.roulette-container');
+            if (container.offsetWidth === 0) { 
+                 const defaultSize = window.innerWidth < 500 ? 320 : 450;
+                 container.style.width = `${defaultSize}px`; 
+                 container.style.height = `${defaultSize}px`;
+            }
+            resizeRouletteCanvas();
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        });
+
+        window.addEventListener('resize', () => {
+            resizeRouletteCanvas();
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+            if (confettiCanvas.style.display === 'block') {
+                createParticles(); 
+            }
+        });
+    </script>
+</body>
+</html>
